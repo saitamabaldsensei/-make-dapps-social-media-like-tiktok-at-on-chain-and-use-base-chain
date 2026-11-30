@@ -1,0 +1,144 @@
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract BaseTok {
+
+    struct Video {
+        uint256 id;
+        address creator;
+        string videoURI;
+        string caption;
+        uint256 likes;
+        uint256 timestamp;
+    }
+
+    uint256 public videoCount;
+
+    mapping(uint256 => Video) public videos;
+
+    mapping(uint256 => mapping(address => bool))
+        public liked;
+
+    mapping(address => mapping(address => bool))
+        public following;
+
+    mapping(uint256 => string[]) private comments;
+
+    event VideoUploaded(
+        uint256 indexed id,
+        address indexed creator,
+        string videoURI,
+        string caption
+    );
+
+    event VideoLiked(
+        uint256 indexed id,
+        address indexed user
+    );
+
+    event CommentAdded(
+        uint256 indexed id,
+        address indexed user,
+        string comment
+    );
+
+    event UserFollowed(
+        address indexed follower,
+        address indexed creator
+    );
+
+    // Upload video metadata to blockchain
+    function uploadVideo(
+        string calldata videoURI,
+        string calldata caption
+    ) external {
+        require(bytes(videoURI).length > 0, "Empty video URI");
+
+        videoCount++;
+
+        videos[videoCount] = Video({
+            id: videoCount,
+            creator: msg.sender,
+            videoURI: videoURI,
+            caption: caption,
+            likes: 0,
+            timestamp: block.timestamp
+        });
+
+        emit VideoUploaded(
+            videoCount,
+            msg.sender,
+            videoURI,
+            caption
+        );
+    }
+
+    // Like video
+    function likeVideo(uint256 id) external {
+        require(id > 0 && id <= videoCount, "Invalid video");
+        require(!liked[id][msg.sender], "Already liked");
+
+        liked[id][msg.sender] = true;
+        videos[id].likes++;
+
+        emit VideoLiked(id, msg.sender);
+    }
+
+    // Unlike video
+    function unlikeVideo(uint256 id) external {
+        require(liked[id][msg.sender], "Not liked");
+
+        liked[id][msg.sender] = false;
+        videos[id].likes--;
+    }
+
+    // Add comment
+    function addComment(
+        uint256 id,
+        string calldata comment
+    ) external {
+        require(id > 0 && id <= videoCount, "Invalid video");
+        require(bytes(comment).length > 0, "Empty comment");
+
+        comments[id].push(comment);
+
+        emit CommentAdded(id, msg.sender, comment);
+    }
+
+    // Follow creator
+    function followUser(address creator) external {
+        require(creator != msg.sender, "Cannot follow yourself");
+        require(!following[msg.sender][creator], "Already following");
+
+        following[msg.sender][creator] = true;
+
+        emit UserFollowed(msg.sender, creator);
+    }
+
+    // Unfollow creator
+    function unfollowUser(address creator) external {
+        require(following[msg.sender][creator], "Not following");
+
+        following[msg.sender][creator] = false;
+    }
+
+    // Get video information
+    function getVideo(uint256 id)
+        external
+        view
+        returns (Video memory)
+    {
+        require(id > 0 && id <= videoCount, "Invalid video");
+        return videos[id];
+    }
+
+    // Get comments
+    function getComments(uint256 id)
+        external
+        view
+        returns (string[] memory)
+    {
+        return comments[id];
+    }
+}
